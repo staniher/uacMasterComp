@@ -1,0 +1,258 @@
+<!-- Indique au navigateur que c'est un document HTML5 -->
+<!DOCTYPE html>
+<!-- Début de la page, langue française -->
+<html lang="fr">
+<!-- En-tête : informations sur la page (non affichées dans le corps) -->
+<head>
+	<!-- Encodage des caractères (accents, symboles) -->
+	<meta charset="utf-8">
+	<!-- Adapte l'affichage à la largeur de l'écran (téléphone, tablette, PC) -->
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- Titre affiché dans l'onglet du navigateur -->
+	<title>PREDICTION MACHINE LEARNING</title>
+	<!-- Charge la feuille de style Bootstrap 5 depuis internet (mise en forme prête à l'emploi) -->
+	<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css">
+	<!-- Styles personnalisés qui complètent Bootstrap -->
+	<style>
+		/* Couleur de fond gris clair pour toute la page */
+		body { background: #f4f6f9; }
+		/* Carte sans bordure, avec des coins arrondis */
+		.card { border: none; border-radius: 14px; }
+		/* Arrondit seulement les coins du haut de l'en-tête de la carte */
+		.card-header { border-radius: 14px 14px 0 0 !important; }
+		/* Met les libellés des champs en gras */
+		.form-label { font-weight: 600; }
+		/* Réduit la taille des textes d'aide sous les champs */
+		.form-text { font-size: .8rem; }
+	</style>
+<!-- Fin de l'en-tête -->
+</head>
+<!-- Corps de la page : tout ce qui est affiché -->
+<body>
+
+{# Macro Jinja "val" : renvoie la valeur déjà saisie dans un champ, pour la garder après l'envoi du formulaire #}
+{% macro val(name, defaut='') -%}{{ request.form.get(name, defaut) }}{%- endmacro %}
+
+{# Macro Jinja "options" : crée les <option> d'une liste déroulante à partir d'une liste (code, libellé) #}
+{% macro options(name, choix) -%}
+	{# Parcourt chaque couple (code, libellé) #}
+	{% for code, libelle in choix %}
+	{# Crée une option ; la marque "selected" si c'est celle choisie avant l'envoi #}
+	<option value="{{ code }}" {% if request.form.get(name) == code|string %}selected{% endif %}>{{ libelle }}</option>
+	{# Fin de la boucle #}
+	{% endfor %}
+{# Fin de la macro #}
+{%- endmacro %}
+
+<!-- Conteneur Bootstrap centré, avec de la marge en haut et en bas (py-5) -->
+<div class="container py-5">
+	<!-- Ligne Bootstrap qui centre son contenu horizontalement -->
+	<div class="row justify-content-center">
+		<!-- Colonne qui occupe 9/12 de la largeur sur grand écran -->
+		<div class="col-lg-9">
+
+			<!-- Carte (bloc blanc avec ombre) qui contient tout le formulaire -->
+			<div class="card shadow">
+				<!-- En-tête bleu de la carte, texte blanc centré -->
+				<div class="card-header bg-primary text-white text-center py-3">
+					<!-- Titre principal de la page -->
+					<h1 class="h3 mb-0">Prédiction du loyer (Rent)</h1>
+					<!-- Sous-titre : modèle utilisé -->
+					<small>Modèle : Arbre de décision (DecisionTreeRegressor)</small>
+				<!-- Fin de l'en-tête de la carte -->
+				</div>
+
+				<!-- Corps de la carte, avec marge intérieure -->
+				<div class="card-body p-4">
+					<!-- Formulaire : envoie les données à la route /predict de Flask en méthode POST -->
+					<form action="/predict" method="post">
+						<!-- Grille Bootstrap avec un espace (g-3) entre les champs -->
+						<div class="row g-3">
+
+							<!-- ===== Feature 1 : BHK ===== -->
+							<!-- Colonne d'une demi-largeur sur écran moyen et plus -->
+							<div class="col-md-6">
+								<!-- Libellé lié au champ BHK -->
+								<label for="BHK" class="form-label">BHK</label>
+								<!-- Champ nombre entier ≥ 1, obligatoire ; name="BHK" est lu par request.form['BHK'] -->
+								<input type="number" class="form-control" id="BHK" name="BHK"
+									min="1" step="1" required placeholder="Ex : 2" value="{{ val('BHK') }}">
+								<!-- Texte d'aide sous le champ -->
+								<div class="form-text">Nombre de chambres + salon + cuisine</div>
+							<!-- Fin de la colonne BHK -->
+							</div>
+
+							<!-- ===== Feature 2 : Size ===== -->
+							<div class="col-md-6">
+								<!-- Libellé du champ surface -->
+								<label for="Size" class="form-label">Size (sq ft)</label>
+								<!-- Champ nombre entier ≥ 1, obligatoire -->
+								<input type="number" class="form-control" id="Size" name="Size"
+									min="1" step="1" required placeholder="Ex : 1000" value="{{ val('Size') }}">
+								<!-- Texte d'aide -->
+								<div class="form-text">Surface en pieds carrés</div>
+							<!-- Fin de la colonne Size -->
+							</div>
+
+							<!-- ===== Feature 3 : Floor (texte, encodé par le_floor dans app.py) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé du champ étage -->
+								<label for="Floor" class="form-label">Floor</label>
+								<!-- Champ texte obligatoire : l'étage s'écrit comme dans le dataset -->
+								<input type="text" class="form-control" id="Floor" name="Floor"
+									required placeholder="Ex : 1 out of 3" value="{{ val('Floor') }}">
+								<!-- Texte d'aide sur le format attendu -->
+								<div class="form-text">Étage, au format du dataset (ex : Ground out of 2)</div>
+							<!-- Fin de la colonne Floor -->
+							</div>
+
+							<!-- ===== Feature 4 : AreaType (1=Super, 2=Carpet, 3=Built) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé de la liste du type de surface -->
+								<label for="AreaType" class="form-label">Area Type</label>
+								<!-- Liste déroulante obligatoire -->
+								<select class="form-select" id="AreaType" name="AreaType" required>
+									<!-- Option vide affichée par défaut, non sélectionnable -->
+									<option value="" disabled {% if not request.form.get('AreaType') %}selected{% endif %}>-- Choisir --</option>
+									<!-- Génère les options avec les mêmes codes que dans le notebook -->
+									{{ options('AreaType', [(1,'Super Area'), (2,'Carpet Area'), (3,'Built Area')]) }}
+								<!-- Fin de la liste -->
+								</select>
+							<!-- Fin de la colonne AreaType -->
+							</div>
+
+							<!-- ===== Feature 5 : AreaLocality (texte, encodé par le_loc dans app.py) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé du champ quartier -->
+								<label for="AreaLocality" class="form-label">Area Locality</label>
+								<!-- Champ texte obligatoire : le quartier s'écrit comme dans le dataset -->
+								<input type="text" class="form-control" id="AreaLocality" name="AreaLocality"
+									required placeholder="Ex : Bandel" value="{{ val('AreaLocality') }}">
+								<!-- Texte d'aide -->
+								<div class="form-text">Quartier, écrit comme dans le dataset</div>
+							<!-- Fin de la colonne AreaLocality -->
+							</div>
+
+							<!-- ===== Feature 6 : City (1 à 6) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé de la liste des villes -->
+								<label for="City" class="form-label">City</label>
+								<!-- Liste déroulante obligatoire -->
+								<select class="form-select" id="City" name="City" required>
+									<!-- Option vide par défaut -->
+									<option value="" disabled {% if not request.form.get('City') %}selected{% endif %}>-- Choisir --</option>
+									<!-- Villes avec leurs codes du notebook -->
+									{{ options('City', [(1,'Kolkata'), (2,'Mumbai'), (3,'Bangalore'), (4,'Delhi'), (5,'Chennai'), (6,'Hyderabad')]) }}
+								<!-- Fin de la liste -->
+								</select>
+							<!-- Fin de la colonne City -->
+							</div>
+
+							<!-- ===== Feature 7 : FurnishingStatus (1=Unfurnished, 2=Semi, 3=Furnished) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé de la liste ameublement -->
+								<label for="FurnishingStatus" class="form-label">Furnishing Status</label>
+								<!-- Liste déroulante obligatoire -->
+								<select class="form-select" id="FurnishingStatus" name="FurnishingStatus" required>
+									<!-- Option vide par défaut -->
+									<option value="" disabled {% if not request.form.get('FurnishingStatus') %}selected{% endif %}>-- Choisir --</option>
+									<!-- Options avec les codes du notebook -->
+									{{ options('FurnishingStatus', [(1,'Unfurnished'), (2,'Semi-Furnished'), (3,'Furnished')]) }}
+								<!-- Fin de la liste -->
+								</select>
+							<!-- Fin de la colonne FurnishingStatus -->
+							</div>
+
+							<!-- ===== Feature 8 : TenantPreferred (1=Bachelors/Family, 2=Bachelors, 3=Family) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé de la liste du locataire préféré -->
+								<label for="TenantPreferred" class="form-label">Tenant Preferred</label>
+								<!-- Liste déroulante obligatoire -->
+								<select class="form-select" id="TenantPreferred" name="TenantPreferred" required>
+									<!-- Option vide par défaut -->
+									<option value="" disabled {% if not request.form.get('TenantPreferred') %}selected{% endif %}>-- Choisir --</option>
+									<!-- Options avec les codes du notebook -->
+									{{ options('TenantPreferred', [(1,'Bachelors/Family'), (2,'Bachelors'), (3,'Family')]) }}
+								<!-- Fin de la liste -->
+								</select>
+							<!-- Fin de la colonne TenantPreferred -->
+							</div>
+
+							<!-- ===== Feature 9 : Bathroom ===== -->
+							<div class="col-md-6">
+								<!-- Libellé du champ salles de bain -->
+								<label for="Bathroom" class="form-label">Bathroom</label>
+								<!-- Champ nombre entier ≥ 1, obligatoire -->
+								<input type="number" class="form-control" id="Bathroom" name="Bathroom"
+									min="1" step="1" required placeholder="Ex : 2" value="{{ val('Bathroom') }}">
+								<!-- Texte d'aide -->
+								<div class="form-text">Nombre de salles de bain</div>
+							<!-- Fin de la colonne Bathroom -->
+							</div>
+
+							<!-- ===== Feature 10 : PointofContact (1=Owner, 2=Agent, 3=Builder) ===== -->
+							<div class="col-md-6">
+								<!-- Libellé de la liste du point de contact -->
+								<label for="PointofContact" class="form-label">Point of Contact</label>
+								<!-- Liste déroulante obligatoire -->
+								<select class="form-select" id="PointofContact" name="PointofContact" required>
+									<!-- Option vide par défaut -->
+									<option value="" disabled {% if not request.form.get('PointofContact') %}selected{% endif %}>-- Choisir --</option>
+									<!-- Options avec les codes du notebook -->
+									{{ options('PointofContact', [(1,'Contact Owner'), (2,'Contact Agent'), (3,'Contact Builder')]) }}
+								<!-- Fin de la liste -->
+								</select>
+							<!-- Fin de la colonne PointofContact -->
+							</div>
+
+						<!-- Fin de la grille des champs -->
+						</div>
+
+						<!-- Bloc qui étire le bouton sur toute la largeur, avec marge en haut -->
+						<div class="d-grid mt-4">
+							<!-- Bouton qui envoie le formulaire vers /predict -->
+							<button type="submit" class="btn btn-primary btn-lg">Prédire le loyer</button>
+						<!-- Fin du bloc bouton -->
+						</div>
+					<!-- Fin du formulaire -->
+					</form>
+
+					{# Affiche ce bloc seulement si app.py a envoyé une prédiction #}
+					{% if prediction is defined %}
+					<!-- Encadré vert de résultat -->
+					<div class="alert alert-success text-center mt-4 mb-0">
+						<!-- Titre du résultat -->
+						<h4 class="alert-heading mb-1">Loyer prédit</h4>
+						<!-- Valeur prédite, en grand et en gras -->
+						<p class="display-6 fw-bold mb-0">{{ prediction }}</p>
+					<!-- Fin de l'encadré vert -->
+					</div>
+					{# Fin de la condition prédiction #}
+					{% endif %}
+
+					{# Affiche ce bloc seulement si app.py a envoyé une erreur #}
+					{% if erreur is defined %}
+					<!-- Encadré rouge d'erreur -->
+					<div class="alert alert-danger mt-4 mb-0">
+						<!-- Message d'erreur envoyé par app.py -->
+						<strong>Erreur :</strong> {{ erreur }}
+					<!-- Fin de l'encadré rouge -->
+					</div>
+					{# Fin de la condition erreur #}
+					{% endif %}
+				<!-- Fin du corps de la carte -->
+				</div>
+			<!-- Fin de la carte -->
+			</div>
+
+		<!-- Fin de la colonne -->
+		</div>
+	<!-- Fin de la ligne -->
+	</div>
+<!-- Fin du conteneur -->
+</div>
+
+<!-- Fin du corps de la page -->
+</body>
+<!-- Fin du document HTML -->
+</html>
