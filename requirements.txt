@@ -1,7 +1,8 @@
-flask
+Flask
 pandas
 scikit-learn
 numpy
 matplotlib
 joblib
+gunicorn
 
